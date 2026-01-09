@@ -6,11 +6,17 @@ using Il2CppSLZ.Marrow.Interaction;
 
 using LabFusion.Network.Serialization;
 
+using UnityEngine;
+
 namespace LabFusion.Data;
 
 public abstract class SerializedGrab : INetSerializable
 {
     public const int Size = sizeof(byte) + SerializedTransform.Size;
+
+    // Maximum distance (squared) allowed between hand and grip for a grab to be valid
+    // This prevents exploits where players send grab messages for objects far away
+    public const float MaxGrabDistanceSqr = 25f; // 5 meters squared
 
     public bool IsGrabbed;
     public SerializedTransform TargetInBase;
@@ -59,6 +65,20 @@ public abstract class SerializedGrab : INetSerializable
         if (!player.HasRig)
         {
             return;
+        }
+
+        // Check distance between hand and grip to prevent exploits
+        var hand = player.RigRefs.GetHand(handedness);
+        if (hand != null)
+        {
+            var handPosition = hand.transform.position;
+            var gripPosition = grip.transform.position;
+            var distanceSqr = (handPosition - gripPosition).sqrMagnitude;
+
+            if (distanceSqr > MaxGrabDistanceSqr)
+            {
+                return;
+            }
         }
 
         player.Grabber.Attach(handedness, grip, SimpleTransform.Create(TargetInBase.position, TargetInBase.rotation));
